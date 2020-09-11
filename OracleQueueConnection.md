@@ -22,6 +22,146 @@ select 'alter system kill session '''||sid ||','||serial#||''' immediate;', STAT
 
 ---
 
+> Oracle [Checking Your Current Release Number](https://docs.oracle.com/cd/B28359_01/server.111/b28310/dba004.htm#ADMIN11039)
+
+```sql
+SELECT * FROM PRODUCT_COMPONENT_VERSION;
+
+PRODUCT                                  VERSION     STATUS
+---------------------------------------- ----------- -----------
+NLSRTL                                   10.2.0.1.0  Production
+Oracle Database 10g Enterprise Edition   10.2.0.1.0  Prod
+PL/SQL                                   10.2.0.1.0  Production
+...
+```
+
+---
+
+Exceptions:
+
+> 1. oracle.jms.AQjmsException
+```
+oracle.jms.AQjmsException: IO Error: The Network Adapter could not establish the connection
+	at oracle.jms.AQjmsDBConnMgr.checkForSecurityException(AQjmsDBConnMgr.java:934)
+	at oracle.jms.AQjmsDBConnMgr.getConnection(AQjmsDBConnMgr.java:609)
+	at oracle.jms.AQjmsDBConnMgr.<init>(AQjmsDBConnMgr.java:176)
+	at oracle.jms.AQjmsConnection.<init>(AQjmsConnection.java:165)
+	at oracle.jms.AQjmsQueueConnectionFactory.createQueueConnection(AQjmsQueueConnectionFactory.java:309)
+	at EventController.createQueueConnection(EventController.java:---)
+	
+oracle.jms.AQjmsException: IO Error: Socket read timed out
+	at oracle.jms.AQjmsDBConnMgr.checkForSecurityException(AQjmsDBConnMgr.java:934)
+	at oracle.jms.AQjmsDBConnMgr.getConnection(AQjmsDBConnMgr.java:609)
+	at oracle.jms.AQjmsDBConnMgr.<init>(AQjmsDBConnMgr.java:176)
+	at oracle.jms.AQjmsConnection.<init>(AQjmsConnection.java:165)
+	at oracle.jms.AQjmsQueueConnectionFactory.createQueueConnection(AQjmsQueueConnectionFactory.java:309)
+	at EventController.createQueueConnection(EventController.java:---)
+```
+
+> 2. java.sql.SQLTimeoutException [ORA-01013](https://support.oracle.com/knowledge/Middleware/1547604_1.html)
+
+```
+java.sql.SQLTimeoutException: ORA-01013: user requested cancel of current operation
+```
+
+```java
+public class EventController implements javax.jms.MessageListener {
+	public static int retryConnectionCount = 0, retryAttempts = 5;
+	private void createQueueConnection() throws SQLException {
+		QueueConnectionFactory qconFactory;
+		QueueConnection qcon = null;
+		QueueSession qsession;
+		Queue queue;
+		try {
+			log.info("Creating QueueConnection in EventContorller");
+			ResourceBundle dataStorageProp = ResourceBundle.getBundle("datastorages");
+			int port = Integer.parseInt(dataStorageProp.getString("db1.port"));
+			retryAttempts = Integer.parseInt(dataStorageProp.getString("connection.retry.attempts"));
+			log.info("EventContorller retryConnectionCount:"+retryConnectionCount+", retryAttempts:"+retryAttempts);
+			qconFactory = AQjmsFactory.getQueueConnectionFactory(dataStorageProp.getString("db1.host"),
+					dataStorageProp.getString("db1.dbname"), port, "thin");
+
+			// create queue connection
+			// EX: AQjmsException: IO Error: The Network Adapter could not establish the connection
+			qcon = qconFactory.createQueueConnection(dataStorageProp.getString("db1.techuser"),
+					dataStorageProp.getString("db1.techpwd"));
+			
+			qcon.setExceptionListener(new ExceptionListener() {
+				public void onException(JMSException exception) {
+					log.info("EvenQueue Connection ExceptionListener triggered: " + exception.getMessage());
+					try {
+						log.info("restarting JSMConnection...");
+						createQueueConnection();
+					} catch (Exception e) {
+						log.error("Error pausing thread" + e.getMessage());
+					}
+				}
+			});
+			
+			qsession = qcon.createQueueSession(false, Session.AUTO_ACKNOWLEDGE);
+
+			queue = ((AQjmsSession) qsession).getQueue(dataStorageProp.getString("db1.sid"), "AQ_EVENT_QUE");
+			AQ_EVENT_OBJ _AQ_EVENT_OBJFactory = new AQ_EVENT_OBJ(false);
+
+			log.debug("ClassName::" + queue.getClass());
+			log.debug("DbName" + queue.getQueueName());
+			qreceiver = ((AQjmsSession) qsession).createReceiver(queue, _AQ_EVENT_OBJFactory);
+			qreceiver.setMessageListener(this);
+			qcon.start();
+		} catch (Exception e) {
+			log.error("Error while creating queue connection", e);
+			
+			if (qcon == null && retryConnectionCount < retryAttempts) {
+				retryConnectionCount += 1;
+				try {
+					Thread.sleep(1000 * 60); // Wait 60 seconds to re-attempt the connection
+				} catch (InterruptedException e1) {
+					e1.printStackTrace();
+				}
+				createQueueConnection();
+			} else {
+				log.info("No of Retry attempts also failed...");
+				System.err.println("No of Retry attempts also failed...");
+			}
+		}
+	}
+
+	public void onMessage(Message msg) {
+		log.info("Received Message from Event Queue");
+		AQ_EVENT_OBJ messageData = null;
+		try {
+			String msgText;
+			if (msg instanceof TextMessage) {
+				msgText = ((TextMessage) msg).getText();
+			} else if (msg instanceof AQjmsAdtMessage) {
+				messageData = (AQ_EVENT_OBJ) ((AQjmsAdtMessage) msg).getAdtPayload();
+				msgText = messageData.toString();
+
+				/** Enqueue Starts */
+				eventJobStrtTime = new Date();
+				fireEvent(messageData);
+			} else {
+				msgText = msg.toString();
+			}
+			log.info("Received Message from Event Queue" + msgText);
+		} catch (JMSException jmse) {
+			log.error("Error while receiving message from queue ", jmse);
+		} catch (Throwable t) {
+			log.error("Error while receiving message from queue ", t);
+		}
+	}
+
+	private void fireEvent(AQ_EVENT_OBJ messageData) throws SQLException {
+		retryConnectionCount = 0; // For each DownTime retry attempts reset to zero
+		log.info("EventController::fireEvent::EventTopic:" + messageData.getEventtopic());
+		// ...
+	}
+}
+```
+
+---
+
+
 ```java
 package com.java.oracle;
 
