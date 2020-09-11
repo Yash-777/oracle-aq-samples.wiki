@@ -1,4 +1,26 @@
+> View Sessions: [V$SESSION](https://docs.oracle.com/cd/B19306_01/server.102/b14237/dynviews_2088.htm#REFRN30223).
 
+SQL Developer `Workbench - Tools - manage Sessions. Filter by [OS User: MachineID, Module: JDBC Thin CLinet]` <br />
+SQL Query [StackOverflow](https://stackoverflow.com/a/47409137/5081877)
+
+```sql
+select s.sid as "Sid", s.serial# as "Serial#", nvl(s.username, ' ') as "Username", s.machine as "Machine", s.schemaname as "Schema name",
+s.logon_time as "Login time",
+s.module as "Module", s.program as "Program", s.osuser as "Os user", s.status as "Status", nvl(s.process, ' ') as "OS Process id"
+from v$session s
+where nvl(s.username, 'a') not like 'a' and status like 'ACTIVE'
+order by 1,2;
+```
+
+> [ALTER SYSTEM KILL / DISCONNECT SESSION](https://oracle-base.com/articles/misc/killing-oracle-sessions)
+```sql
+ALTER SYSTEM KILL SESSION 'sid,serial#' IMMEDIATE;
+ALTER SYSTEM DISCONNECT SESSION 'sid,serial#' IMMEDIATE;
+
+select 'alter system kill session '''||sid ||','||serial#||''' immediate;', STATUS,OSUSER,USERNAME from v$session where STATUS='INACTIVE' and OSUSER='tomcat';
+```
+
+---
 
 ```java
 package com.java.oracle;
