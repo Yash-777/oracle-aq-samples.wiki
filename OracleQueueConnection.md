@@ -58,10 +58,27 @@ oracle.jms.AQjmsException: IO Error: Socket read timed out
 	at EventController.createQueueConnection(EventController.java:---)
 ```
 
-> 2. java.sql.SQLTimeoutException [ORA-01013](https://support.oracle.com/knowledge/Middleware/1547604_1.html)
+> 2. [ORA-01013](http://www.dba-oracle.com/t_ora_01013_user_requested_cancel_of_current_operation.htm)
+
+ * [SQLTimeoutException](https://support.oracle.com/knowledge/Middleware/1547604_1.html)
+ * [SQLException - Redhat](https://access.redhat.com/solutions/1597593)
+ * [com.mslv.oms.handler.InternalErrorException](https://support.oracle.com/knowledge/More%20Applications%20and%20Technologies/788246_1.html)
+ * https://www.eehelp.com/question/ora-01013/
+ * https://github.com/brettwooldridge/HikariCP/issues/1591
+ * [Statement.setQueryTimeout() works on a database, and oracle.jdbc.ReadTimeout on a socket level.](https://stackoverflow.com/questions/26913374/oracle-jdbc-readtimeout-vs-connection-getnetworktimeout-vs-statement-setqueryt)
+ * https://www.ibm.com/support/pages/error-ora-01013-user-requested-cancel-current-operation
 
 ```
 java.sql.SQLTimeoutException: ORA-01013: user requested cancel of current operation
+
+java.sql.SQLException: ORA-01013: user requested cancel of current operation
+        at oracle.jdbc.driver.T4CTTIoer.processError(T4CTTIoer.java:439)
+        at oracle.jdbc.driver.T4CTTIoer.processError(T4CTTIoer.java:395)
+        at oracle.jdbc.driver.T4C8Oall.processError(T4C8Oall.java:802)
+        at oracle.jdbc.driver.T4CTTIfun.receive(T4CTTIfun.java:436)
+        at oracle.jdbc.driver.T4CTTIfun.doRPC(T4CTTIfun.java:186)
+        at oracle.jdbc.driver.T4C8Oall.doOALL(T4C8Oall.java:521)
+        at oracle.jdbc.driver.T4CStatement.doOall8(T4CStatement.java:194)
 ```
 
 ```java
@@ -89,6 +106,7 @@ public class EventController implements javax.jms.MessageListener {
 			qcon.setExceptionListener(new ExceptionListener() {
 				public void onException(JMSException exception) {
 					log.info("EvenQueue Connection ExceptionListener triggered: " + exception.getMessage());
+					log.error("EvenQueue connection", exception);
 					try {
 						log.info("restarting JSMConnection...");
 						createQueueConnection();
