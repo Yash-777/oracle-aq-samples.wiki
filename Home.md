@@ -1,4 +1,29 @@
+#### [Monitoring Sessions](https://docs.oracle.com/cd/E17781_01/server.112/e18804/monitoring.htm#ADMQS244)
 
+You can use SQL Developer to monitor the current database sessions. This enables you to determine the users who are currently logged in to the database and what applications they are running.
+
+You can also kill a session—to cause it to be disconnected and its resources to be relinquished.
+
+> Viewing Sessions: In SQL Developer, click Tools, then Monitor Sessions.
+
+![](https://docs.oracle.com/cd/E17781_01/server.112/e18804/img/monitor_sessions.jpg)
+
+> Killing (Terminating) a Session: Right-click in any row in the display, and explore the options available as shown in the context menu commands, which include Trace Session, Kill Session, and Find/Highlight
+
+#### Monitoring Long Operations (Active Sessions)
+
+The Active Sessions report in SQL Developer lists active sessions and include the current "up time" for each, which you can check to see if any are running much longer than you would expect.
+
+> In SQL Developer, click the Reports navigator tab, and expand the hierarchy as follows: All Reports, then Data Dictionary Reports, then Database Administration, then Sessions. Under Sessions, select Active Sessions.
+
+```sql
+-- UP-Time
+select inst_id,program,module,event,SQL_ID,machine, 
+  lpad(to_char(trunc(24*(sysdate-s.logon_time))) || to_char(trunc(sysdate) + (sysdate-s.logon_time), ':MI:SS'), 10, ' ') AS UP_time
+  from gv$session s where type!='BACKGROUND' and status='ACTIVE' and sql_id is not null;
+  
+select *  from gv$session s where status='ACTIVE' and sql_id is not null;
+```
 
 ```java
 package com.java.oracle;
