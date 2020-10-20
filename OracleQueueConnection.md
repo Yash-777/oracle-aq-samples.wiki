@@ -16,8 +16,18 @@ order by 1,2;
 ```sql
 ALTER SYSTEM KILL SESSION 'sid,serial#' IMMEDIATE;
 ALTER SYSTEM DISCONNECT SESSION 'sid,serial#' IMMEDIATE;
+```
 
-select 'alter system kill session '''||sid ||','||serial#||''' immediate;', STATUS,OSUSER,USERNAME from v$session where STATUS='INACTIVE' and OSUSER='tomcat';
+```sql
+select 'alter system kill session '''||sid ||','||serial#||''' immediate;', STATUS,OSUSER
+  from v$session where STATUS='INACTIVE' and OSUSER='tomcat';
+  
+select 'alter system kill session '''||sid ||','||serial#||''' immediate;', STATUS,OSUSER,USERNAME
+  from v$session where STATUS='INACTIVE' and OSUSER='tomcat';
+  
+-- Output
+-- alter system kill session '10,11708' immediate;	INACTIVE	tomcat	APPDEV
+-- alter system kill session '112,61828' immediate;	INACTIVE	tomcat	APPDEV
 ```
 
 ---
