@@ -448,7 +448,50 @@ xmltable(
 
 >  PL/SQL XMLTable [stackoverflow.com](https://stackoverflow.com/q/22219076/5081877)
 
+XMLTABLE [12c doc](https://docs.oracle.com/database/121/SQLRF/functions269.htm#SQLRF06232): [Convert XML Data into Rows and Columns using SQL](https://oracle-base.com/articles/misc/xmltable-convert-xml-data-into-rows-and-columns-using-sql)
 
 ```sql
+SET SERVEROUTPUT ON 
+DECLARE
+  XML_Namespace_Declaration VARCHAR2(100); XQuery_string_Capture_Row VARCHAR2(100); XML_XPath_XML_table_column VARCHAR2(100);
+-- String length constraints must be in range (1 .. 32767)
+-- ACK ORA-01460: unimplemented or unreasonable conversion requested
+Input_XML VARCHAR2(32767); Req_Status VARCHAR2 (10); Req_Type VARCHAR2 (10);
+BEGIN
+  Input_XML : = '<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/">
+ < soapenv:Header > </ soapenv:Header > < soapenv:Body wsu:Id = "id - 18038526" xmlns:wsu = "http: // docs.oasis - open.org / wss / 2004 / 01 / oasis - 200401 - wss - wssecurity - utility - 1.0.xsd" > < SendScheduleMessageResponse xmlns = "http: // www.ote - cr.cz / schema / service / etso / schedule - v1" > < AcknowledgementDocument DtdRelease = "1" DtdVersion = "1" xmlns = "http: // www.ote - cr.cz / schema / etso / types / ack - v5r0" > < DocumentIdentification v = "20210313_A01_8591824000007_16" /> < DocumentDateTime v = "2021 - 03 - 11T08:17:13Z" /> < SenderIdentification codingScheme = "A10" v = "8591824000007" /> < SenderRole v = "A05" /> < ReceiverIdentification codingScheme = "A10" v = "8591824038505" /> < ReceiverRole v = "A01" /> < ReceivingDocumentIdentification v = "20210313_A01_8591824038505_041505" /> < ReceivingDocumentVersion v = "1" /> < ReceivingDocumentType v = "A01" /> < DateTimeReceivingDocument v = "2021 - 03 - 11T08:17:08Z" /> < Reason > < ReasonCode v = "A01" /> < ReasonText v = "Message was received 
+  and successfully validated." /> </ Reason > </ AcknowledgementDocument > </ SendScheduleMessageResponse > </ soapenv:Body > </ soapenv:Envelope > ';
+ XQuery_string_Capture_Row : = '//Reason[last()]/ReasonCode/@v';
+ XML_XPath_XML_table_column : = '.';
 
+IF ((Input_XML) LIKE '%<SendScheduleMessageResponse%' AND (Input_XML) LIKE '%<AcknowledgementDocument%') 
+THEN
+  -- AcknowledgementDocument xmlns="http://www.ote-cr.cz/schema/etso/types/ack-v5r0"
+  Req_Type : = 'ACK';
+  XML_Namespace_Declaration : = 'http://www.ote-cr.cz/schema/etso/types/ack-v5r0';
+-- ELSIF IF ((Input_XML) LIKE '%<SendScheduleMessageResponse%' AND (Input_XML) LIKE '%<AcknowledgementDocument%')  
+ELSE
+  Req_Type : = 'XXX';
+  DBMS_OUTPUT.put_line ('UnRecognised XML Input');
+END IF;
+
+FOR cur_rec IN 
+(
+  SELECT
+    XMLTempTable.* 
+  FROM
+    XMLTABLE (
+	xmlnamespaces(DEFAULT 'http://www.ote-cr.cz/schema/etso/types/ack-v5r0'), -- As Variable not accepting XML_Namespace_Declaration using same string var holds
+    '//Reason[last()]/ReasonCode/@v' -- XPATH XQuery_string_Capture_Row
+    --PASSING XMLtype ( REPLACE(REPLACE( Input_XML,'<?xml version','<!--<?xml version'),'?>','?>-->') ) -- Input XML
+    PASSING XMLtype ( Input_XML ) COLUMNS Reason_code VARCHAR2 (50 CHAR) PATH '.') -- XML_XPath_XML_table_column  Specify SubElement XML and Save it to XMLTABLE column with given ColumnName.
+    XMLTempTable 
+)
+LOOP DBMS_OUTPUT.put_line('ROW column0=' || cur_rec.Reason_code );
+Req_Status : = cur_rec.Reason_code;
+END LOOP;
+DBMS_OUTPUT.put_line('Req_Type= ' || Req_Type || ', Req_Status= ' || Req_Status );
+END
+;
+/
 ```
